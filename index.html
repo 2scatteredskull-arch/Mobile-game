@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Web Jumper Mobile</title>
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  background:#111;
+  overflow:hidden;
+  touch-action:none;
+}
+canvas{
+  display:block;
+  background:linear-gradient(#7ec8ff,#4aa3df);
+}
+#ui{
+  position:fixed;
+  bottom:10px;
+  left:0;
+  right:0;
+  display:flex;
+  justify-content:space-between;
+  padding:0 15px;
+  pointer-events:none;
+}
+.btn{
+  width:70px;
+  height:70px;
+  border-radius:50%;
+  background:rgba(0,0,0,0.5);
+  color:white;
+  font-family:monospace;
+  font-size:14px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="ui">
+  <div class="btn">LEFT</div>
+  <div class="btn">RIGHT</div>
+</div>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+resize();
+addEventListener("resize",resize);
+
+// ----- Player -----
+const player={
+  x:100,y:100,
+  vx:0,vy:0,
+  w:30,h:40,
+  onGround:false,
+  health:3
+};
+
+// ----- World -----
+const gravity=0.9;
+const platforms=[
+  {x:0,y:canvas.height-40,w:canvas.width,h:40},
+  {x:80,y:canvas.height-180,w:200,h:15},
+  {x:350,y:canvas.height-300,w:220,h:15},
+  {x:650,y:canvas.height-220,w:200,h:15}
+];
+
+// ----- Rope -----
+let rope=null;
+const MAX_ROPE=500;
+
+// ----- Touch controls -----
+let left=false,right=false;
+
+canvas.addEventListener("touchstart",e=>{
+  e.preventDefault();
+  for(const t of e.touches){
+    if(t.clientX<innerWidth/2) left=true;
+    else right=true;
+  }
+},{passive:false});
+
+canvas.addEventListener("touchend",e=>{
+  left=false;
+  right=false;
+},{passive:false});
+
+// Tap = web
+canvas.addEventListener("touchstart",e=>{
+  const t=e.touches[0];
+  const dx=t.clientX-(player.x+player.w/2);
+  const dy=t.clientY-(player.y+player.h/2);
+  const d=Math.hypot(dx,dy);
+  if(d<MAX_ROPE){
+    rope={x:t.clientX,y:t.clientY,len:d};
+  }
+});
+
+// ----- Physics -----
+function update(){
+  if(left) player.vx-=0.6;
+  if(right) player.vx+=0.6;
+
+  player.vy+=gravity;
+
+  if(rope){
+    const px=player.x+player.w/2;
+    const py=player.y+player.h/2;
+    const dx=rope.x-px;
+    const dy=rope.y-py;
+    const dist=Math.hypot(dx,dy)||1;
+    const diff=dist-rope.len;
+    player.vx+=dx/dist*diff*0.02;
+    player.vy+=dy/dist*diff*0.02;
+  }
+
+  player.x+=player.vx;
+  player.y+=player.vy;
+  player.vx*=0.98;
+
+  player.onGround=false;
+  for(const p of platforms){
+    if(player.x<p.x+p.w&&player.x+player.w>p.x&&
+       player.y+player.h<p.y+20&&
+       player.y+player.h+player.vy>=p.y){
+      player.y=p.y-player.h;
+      player.vy=0;
+      player.onGround=true;
+    }
+  }
+
+  if(player.y+player.h>canvas.height){
+    player.y=canvas.height-player.h;
+    player.vy=0;
+    player.onGround=true;
+  }
+}
+
+// ----- Draw -----
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // platforms
+  ctx.fillStyle="#3a3";
+  platforms.forEach(p=>ctx.fillRect(p.x,p.y,p.w,p.h));
+
+  // rope
+  if(rope){
+    ctx.strokeStyle="white";
+    ctx.beginPath();
+    ctx.moveTo(rope.x,rope.y);
+    ctx.lineTo(player.x+player.w/2,player.y+player.h/2);
+    ctx.stroke();
+  }
+
+  // player
+  ctx.fillStyle="#ff4444";
+  ctx.fillRect(player.x,player.y,player.w,player.h);
+}
+
+// ----- Loop -----
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
